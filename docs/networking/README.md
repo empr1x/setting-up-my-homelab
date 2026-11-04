@@ -10,29 +10,7 @@ Most VLAN tutorials assume a managed switch is already available for physical ta
 
 ## Architecture overview
 
-```text
-Home Router (does real internet NAT)
-        │
-        │ (single physical NIC)
-        ▼
-   Proxmox Host
-        │
-   ┌────┴────┐
-   │ vmbr0   │  ← physical NIC attached, WAN side
-   └────┬────┘
-        │
-   OPNsense VM (net0 = vmbr0 = WAN)
-        │
-   OPNsense VM (net1 = vmbr1 = LAN trunk, no VLAN tag = trunk)
-        │
-   ┌────┴────┐
-   │ vmbr1   │  ← VLAN-aware, NO physical port (fully virtual)
-   └────┬────┘
-        │
-  ┌─────┼─────┬─────┬─────┬─────┬─────┐
- ai   blue  cloud decep guests targets   ← VMs, each tagged to its VLAN
-(10)  (20)  (30)  (40)   (50)   (60)
-```
+![Home router into a Proxmox host with one physical NIC; vmbr0 (WAN) to the OPNsense VM, then a VLAN-aware internal bridge vmbr1 that carries six tagged VLANs: ai 10, blue 20, cloud 30, deception 40, guests 50, targets 60](images/00-architecture-overview.png)
 
 With one NIC, that physical link is dedicated to OPNsense WAN uplink traffic. All six VLANs are carried on `vmbr1`, a VLAN-aware internal bridge with no physical bridge port. As a result, only VMs attached to `vmbr1` with matching VLAN tags participate in those networks.
 
