@@ -1,6 +1,6 @@
 # Network Segmentation: OPNsense VLANs
 
-This guide documents a complete OPNsense and Proxmox VLAN lab built with a single physical NIC and no managed switch. It segments traffic into six VLANs — **Guest, AI, SOC, Cloud, Deception, and Targets** — and adds secure remote reachability using Tailscale subnet routing.
+This guide documents a complete OPNsense and Proxmox VLAN lab built with a single physical NIC and no managed switch. It segments traffic into seven VLANs — **Guest, AI, SOC, Cloud, Deception, Targets, and Manager** — and adds secure remote reachability using Tailscale subnet routing.
 
 The procedure and troubleshooting notes are based on a working implementation and focus on practical setup details that are easy to miss in first-pass deployments.
 
@@ -10,9 +10,11 @@ Most VLAN tutorials assume a managed switch is already available for physical ta
 
 ## Architecture overview
 
-![Home router into a Proxmox host with one physical NIC; vmbr0 (WAN) to the OPNsense VM, then a VLAN-aware internal bridge vmbr1 that carries six tagged VLANs: ai 10, blue 20, cloud 30, deception 40, guests 50, targets 60](images/00-architecture-overview.png)
+![Homelab network: home router to the OPNsense VM, then the VLAN-aware bridge vmbr1 carrying seven VLANs with one machine shown in each: ai 10, blue 20, cloud 30, deception 40, guests 50, targets 60, manager 70](images/00-homelab-network.png)
 
-With one NIC, that physical link is dedicated to OPNsense WAN uplink traffic. All six VLANs are carried on `vmbr1`, a VLAN-aware internal bridge with no physical bridge port. As a result, only VMs attached to `vmbr1` with matching VLAN tags participate in those networks.
+*VLAN 70 (manager) was added after the first six, so some screenshots below show six.*
+
+With one NIC, that physical link is dedicated to OPNsense WAN uplink traffic. All seven VLANs are carried on `vmbr1`, a VLAN-aware internal bridge with no physical bridge port. As a result, only VMs attached to `vmbr1` with matching VLAN tags participate in those networks.
 
 ## Part 1: Proxmox networking
 
@@ -45,7 +47,7 @@ In `VM → Hardware`:
 
 ### 2.1 Create VLAN definitions
 
-Go to `Interfaces → Other Types → VLAN → Add` and create six entries using the LAN trunk parent (shown as `vtnet0` in this environment):
+Go to `Interfaces → Other Types → VLAN → Add` and create seven entries using the LAN trunk parent (shown as `vtnet0` in this environment):
 
 | VLAN Tag | Name | Purpose |
 |---|---|---|
@@ -55,6 +57,7 @@ Go to `Interfaces → Other Types → VLAN → Add` and create six entries using
 | 40 | deception | Deception / honeypots |
 | 50 | guests | Guest devices |
 | 60 | targets | Target systems |
+| 70 | manager | Management and core services |
 
 ![OPNsense VLAN creation](./images/08-opnsense-vlan-creation.png)
 *Six VLANs created on the trunk parent with tags 10 through 60.*
@@ -78,6 +81,7 @@ Static gateway IPs:
 | deception | 192.168.40.1/24 |
 | guests | 192.168.50.1/24 |
 | targets | 192.168.60.1/24 |
+| manager | 192.168.70.1/24 |
 
 ![OPNsense dashboard showing all interfaces up](./images/01-dashboard-interfaces.png)
 *Dashboard confirmation that LAN and all six VLAN interfaces are enabled and assigned expected gateway addresses.*
@@ -100,7 +104,7 @@ If migrating from Kea, disable Kea DHCP on the target interface before enabling 
 
 Two areas are essential:
 
-1. **General**: enable Dnsmasq and select **LAN + all six VLAN interfaces**.
+1. **General**: enable Dnsmasq and select **LAN + all seven VLAN interfaces**.
 2. **DHCP ranges**: define one range per VLAN.
 
 | Interface | Start | End |
@@ -111,6 +115,7 @@ Two areas are essential:
 | deception | 192.168.40.100 | 192.168.40.200 |
 | guests | 192.168.50.100 | 192.168.50.200 |
 | targets | 192.168.60.100 | 192.168.60.200 |
+| manager | 192.168.70.100 | 192.168.70.200 |
 
 Default values for Domains, Hosts, DHCP options, DHCP boot, and DHCP tags are sufficient for base functionality.
 
@@ -225,7 +230,7 @@ service tailscaled start
 
 **Resolution:**
 
-- Advertise only the six VLAN subnets
+- Advertise only the seven VLAN subnets
 - Do not advertise the home router subnet
 - Keep exit node disabled on both OPNsense and client
 
@@ -264,11 +269,11 @@ Use `Firewall → NAT → Port Forward` to publish a specific WAN port to an int
 
 ### Option B: Tailscale subnet routes (recommended)
 
-Advertise all six VLAN CIDRs from OPNsense, approve them in the Tailscale admin console, and enable subnet route acceptance on the laptop client.
+Advertise all seven VLAN CIDRs from OPNsense, approve them in the Tailscale admin console, and enable subnet route acceptance on the laptop client.
 
 Recommended settings:
 
-- **OPNsense:** Advertise routes = Yes (six VLAN subnets), Exit node = No
+- **OPNsense:** Advertise routes = Yes (seven VLAN subnets), Exit node = No
 - **Laptop:** Accept subnet routes = Yes, Use exit node = No
 
 ![OPNsense Tailscale advertised routes](./images/05-tailscale-advertised-routes.png)
